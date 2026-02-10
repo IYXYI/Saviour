@@ -1,0 +1,2 @@
+/workspaces/Saviour/src/Saviour.Core.Monitoring/obj/Debug/net7.0/Saviour.Core.Monitoring.GeneratedMSBuildEditorConfig.editorconfig
+/workspaces/Saviour/src/Saviour.Core.Monitoring/obj/Debug/net7.0/Saviour.Core.Monitoring.AssemblyInfoInputs.cache

@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "dgSpecHash": "4t9w1mH10NE=",
+  "success": true,
+  "projectFilePath": "/workspaces/Saviour/src/Saviour.Core.Assembly/Saviour.Core.Assembly.csproj",
+  "expectedPackageFiles": [
+    "/home/codespace/.nuget/packages/icsharpcode.decompiler/9.0.0.7889/icsharpcode.decompiler.9.0.0.7889.nupkg.sha512",
+    "/home/codespace/.nuget/packages/microsoft.netcore.platforms/1.1.0/microsoft.netcore.platforms.1.1.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/microsoft.netcore.targets/1.1.0/microsoft.netcore.targets.1.1.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.collections.immutable/7.0.0/system.collections.immutable.7.0.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.diagnostics.tools/4.3.0/system.diagnostics.tools.4.3.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.io/4.3.0/system.io.4.3.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.reflection/4.3.0/system.reflection.4.3.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.reflection.metadata/7.0.0/system.reflection.metadata.7.0.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.reflection.primitives/4.3.0/system.reflection.primitives.4.3.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.runtime/4.3.0/system.runtime.4.3.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.text.encoding/4.3.0/system.text.encoding.4.3.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/system.threading.tasks/4.3.0/system.threading.tasks.4.3.0.nupkg.sha512",
+    "/home/codespace/.nuget/packages/microsoft.netcore.app.ref/7.0.20/microsoft.netcore.app.ref.7.0.20.nupkg.sha512",
+    "/home/codespace/.nuget/packages/microsoft.aspnetcore.app.ref/7.0.20/microsoft.aspnetcore.app.ref.7.0.20.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1603",
+      "level": "Warning",
+      "message": "Saviour.Core.Assembly depends on ICSharpCode.Decompiler (>= 8.2.1.7883) but ICSharpCode.Decompiler 8.2.1.7883 was not found. ICSharpCode.Decompiler 9.0.0.7889 was resolved instead.",
+      "projectPath": "/workspaces/Saviour/src/Saviour.Core.Assembly/Saviour.Core.Assembly.csproj",
+      "warningLevel": 1,
+      "filePath": "/workspaces/Saviour/src/Saviour.Core.Assembly/Saviour.Core.Assembly.csproj",
+      "libraryId": "ICSharpCode.Decompiler",
+      "targetGraphs": [
+        "net7.0"
+      ]
+    }
+  ]
+}

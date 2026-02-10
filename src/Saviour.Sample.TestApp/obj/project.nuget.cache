@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "eN99CHWqQEI=",
+  "success": true,
+  "projectFilePath": "/workspaces/Saviour/src/Saviour.Sample.TestApp/Saviour.Sample.TestApp.csproj",
+  "expectedPackageFiles": [
+    "/home/codespace/.nuget/packages/microsoft.netcore.app.ref/7.0.20/microsoft.netcore.app.ref.7.0.20.nupkg.sha512",
+    "/home/codespace/.nuget/packages/microsoft.aspnetcore.app.ref/7.0.20/microsoft.aspnetcore.app.ref.7.0.20.nupkg.sha512",
+    "/home/codespace/.nuget/packages/microsoft.netcore.app.host.linux-x64/7.0.20/microsoft.netcore.app.host.linux-x64.7.0.20.nupkg.sha512"
+  ],
+  "logs": []
+}

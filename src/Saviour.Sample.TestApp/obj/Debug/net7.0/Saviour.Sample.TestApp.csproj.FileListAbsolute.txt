@@ -1,0 +1,2 @@
+/workspaces/Saviour/src/Saviour.Sample.TestApp/obj/Debug/net7.0/Saviour.Sample.TestApp.GeneratedMSBuildEditorConfig.editorconfig
+/workspaces/Saviour/src/Saviour.Sample.TestApp/obj/Debug/net7.0/Saviour.Sample.TestApp.AssemblyInfoInputs.cache
