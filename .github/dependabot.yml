@@ -1,0 +1,67 @@
+version: 2
+updates:
+  # ============================================================================
+  # NuGet Dependencies
+  # ============================================================================
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    commit-message:
+      prefix: "chore(deps):"
+      include: "scope"
+    open-pull-requests-limit: 10
+    reviewers:
+      - "IYXYI"
+    allow:
+      - dependency-type: "all"
+    ignore:
+      # Ignore major version updates that may break things
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+
+  # ============================================================================
+  # GitHub Actions
+  # ============================================================================
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "10:00"
+    commit-message:
+      prefix: "ci(actions):"
+      include: "scope"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "IYXYI"
+
+# ============================================================================
+# NOTES
+# ============================================================================
+# This Dependabot configuration:
+#
+# NuGet Settings:
+# - Checks for updates weekly on Mondays at 9 AM
+# - Creates pull requests for dependency updates
+# - Automatically includes scope in commit messages
+# - Opens up to 10 PR for NuGet updates
+# - Ignores major version updates (require manual review)
+#
+# GitHub Actions Settings:
+# - Checks for action updates weekly on Mondays at 10 AM
+# - Creates PRs for action version updates
+# - Opens up to 5 PR for action updates
+#
+# Pull Request Management:
+# - All PRs reviewed by repository owner
+# - Allows all dependency types (direct and transitive)
+# - Helps keep dependencies secure and up-to-date
+#
+# To manage Dependabot:
+# - Settings → Code security & analysis → Dependabot alerts
+# - Pull requests tab to review/merge dependency updates
+# ============================================================================

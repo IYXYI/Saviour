@@ -1,0 +1,213 @@
+# Saviour - GitHub Releases Workflow
+# 
+# This workflow triggers on version tags (v*.*.*)
+# and creates a GitHub Release with the built artifacts
+
+name: Create Release
+
+on:
+  # Trigger on version tags (e.g., v1.0.0)
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+env:
+  DOTNET_VERSION: '7.x'
+  BUILD_CONFIGURATION: 'Release'
+  PUBLISH_RID: 'win-x64'
+  CONSOLE_APP_PATH: 'src/Saviour.UI.Console'
+
+jobs:
+  # ============================================================================
+  # JOB: BUILD AND CREATE RELEASE
+  # ============================================================================
+  create-release:
+    name: Build and Create Release
+    runs-on: windows-latest
+
+    steps:
+      # ========================================================================
+      # Step 1: Checkout code
+      # ========================================================================
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # ========================================================================
+      # Step 2: Set up .NET
+      # ========================================================================
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true
+
+      # ========================================================================
+      # Step 3: Get version from tag
+      # ========================================================================
+      - name: Get version from tag
+        id: get-version
+        run: |
+          $tagRef = "${{ github.ref }}"
+          $version = $tagRef.Replace('refs/tags/v', '')
+          Write-Host "Version: $version"
+          Write-Host "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      # ========================================================================
+      # Step 4: Build solution
+      # ========================================================================
+      - name: Build solution
+        run: |
+          dotnet restore --no-cache
+          dotnet build --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
+        timeout-minutes: 20
+
+      # ========================================================================
+      # Step 5: Publish self-contained EXE
+      # ========================================================================
+      - name: Publish Saviour
+        run: |
+          dotnet publish "${{ env.CONSOLE_APP_PATH }}/Saviour.UI.Console.csproj" `
+            --configuration ${{ env.BUILD_CONFIGURATION }} `
+            --runtime ${{ env.PUBLISH_RID }} `
+            --output "./publish/Saviour" `
+            --property "PublishSingleFile=true" `
+            --property "IncludeNativeLibrariesForSelfExtract=true" `
+            --property "PublishTrimmed=false" `
+            --property "PublishReadyToRun=true" `
+            --self-contained `
+            --no-restore
+        timeout-minutes: 20
+
+      # ========================================================================
+      # Step 6: Create distribution package
+      # ========================================================================
+      - name: Create distribution package
+        run: |
+          $archiveName = "Saviour-${{ steps.get-version.outputs.version }}-win-x64.zip"
+          Compress-Archive -Path "./publish/Saviour" `
+            -DestinationPath "./$archiveName" `
+            -Force
+          Write-Host "Created: $archiveName"
+          
+          # Get file size
+          $fileSize = (Get-Item "./$archiveName").Length
+          $fileSizeMB = [math]::Round($fileSize / 1MB, 2)
+          Write-Host "File size: $fileSizeMB MB"
+
+      # ========================================================================
+      # Step 7: Create release notes
+      # ========================================================================
+      - name: Create release notes
+        id: create-notes
+        run: |
+          $releaseNotes = @"
+## Saviour v${{ steps.get-version.outputs.version }}
+
+### Release Information
+- **Version:** ${{ steps.get-version.outputs.version }}
+- **Release Date:** $(Get-Date -Format 'yyyy-MM-dd')
+- **Platform:** Windows x64
+- **Type:** Self-contained executable
+- **.NET Runtime:** .NET 7 (included)
+
+### What's New
+Please refer to the [CHANGELOG](https://github.com/IYXYI/Saviour/blob/main/CHANGELOG.md) for detailed release notes.
+
+### Download
+- **Saviour-${{ steps.get-version.outputs.version }}-win-x64.zip** - Self-contained portable executable
+
+### Installation
+1. Download the ZIP file
+2. Extract to your preferred location
+3. Run: \`Saviour.exe\`
+
+### Features
+✓ Real-time crash monitoring
+✓ Unhandled exception detection
+✓ Detailed crash information capture
+✓ Stack trace parsing
+✓ Assembly decompilation (ILSpy)
+✓ Multi-format report export
+✓ Self-contained executable
+
+### System Requirements
+- Windows 7 SP1 or later (x64)
+- No additional installations required (.NET 7 included)
+
+### Documentation
+- [README](https://github.com/IYXYI/Saviour/blob/main/README.md)
+- [Quick Start](https://github.com/IYXYI/Saviour/blob/main/docs/QUICKSTART.md)
+- [Architecture](https://github.com/IYXYI/Saviour/blob/main/docs/ARCHITECTURE.md)
+- [Implementation Guide](https://github.com/IYXYI/Saviour/blob/main/docs/IMPLEMENTATION.md)
+
+### Support
+- Issues: https://github.com/IYXYI/Saviour/issues
+- Discussions: https://github.com/IYXYI/Saviour/discussions
+
+### License
+This project is provided for learning and development purposes.
+"@
+          
+          # Save to file for use in release
+          Set-Content -Path "./RELEASE_NOTES.md" -Value $releaseNotes -Encoding UTF8
+          
+          Write-Host "Release Notes:"
+          Write-Host $releaseNotes
+
+      # ========================================================================
+      # Step 8: Create GitHub Release
+      # ========================================================================
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ github.ref }}
+          name: Release v${{ steps.get-version.outputs.version }}
+          body_path: ./RELEASE_NOTES.md
+          draft: false
+          prerelease: false
+          files: |
+            ./Saviour-${{ steps.get-version.outputs.version }}-win-x64.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ========================================================================
+      # Step 9: Publish release summary
+      # ========================================================================
+      - name: Publish release summary
+        run: |
+          $summary = @"
+# Release v${{ steps.get-version.outputs.version }} Created
+
+## Summary
+- ✓ Binary built and packaged
+- ✓ GitHub Release created
+- ✓ Artifacts uploaded
+
+## Download
+Visit: https://github.com/IYXYI/Saviour/releases/tag/v${{ steps.get-version.outputs.version }}
+
+## Next Steps
+Users can download and extract the self-contained executable without any additional setup.
+"@
+          
+          Write-Host $summary
+          Write-Host "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          Write-Host $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+# ============================================================================
+# NOTES
+# ============================================================================
+# This workflow:
+# - Triggers on version tags (v X.Y.Z format)
+# - Builds the solution
+# - Creates self-contained Windows executable
+# - Packages as ZIP file
+# - Creates GitHub Release with release notes
+# - Makes artifacts available for download
+#
+# To create a release:
+# git tag -a v1.0.0 -m "Release version 1.0.0"
+# git push origin v1.0.0
+# ============================================================================
