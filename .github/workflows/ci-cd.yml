@@ -1,0 +1,459 @@
+# Saviour - .NET Runtime Crash Analyzer
+# GitHub Actions CI/CD Pipeline
+# 
+# This workflow:
+# 1. Triggers on push/PR to main branch
+# 2. Sets up Windows environment with .NET 7 SDK
+# 3. Restores NuGet packages
+# 4. Builds solution in Release configuration
+# 5. Runs unit and integration tests
+# 6. Publishes self-contained single-file portable EXE
+# 7. Creates ZIP archive with deployment files
+# 8. Uploads artifacts for download
+# 9. Includes static code analysis
+
+name: Saviour Build & Deploy
+
+on:
+  # Trigger on push to main branch
+  push:
+    branches:
+      - main
+  # Trigger on pull requests to main
+  pull_request:
+    branches:
+      - main
+
+# Environment variables used throughout the workflow
+env:
+  DOTNET_VERSION: '7.x'                          # .NET 7 SDK version
+  BUILD_CONFIGURATION: 'Release'                  # Build configuration
+  PUBLISH_RID: 'win-x64'                         # Runtime identifier (Windows 64-bit)
+  CONSOLE_APP_PATH: 'src/Saviour.UI.Console'     # Path to console app project
+  TEST_APP_PATH: 'src/Saviour.Sample.TestApp'    # Path to test app project
+
+jobs:
+  # ============================================================================
+  # JOB 1: BUILD AND TEST
+  # ============================================================================
+  build-and-test:
+    name: Build & Test
+    runs-on: windows-latest                       # Use Windows latest (Windows Server 2022)
+    
+    steps:
+      # ========================================================================
+      # Step 1: Checkout source code
+      # ========================================================================
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                          # Full history for version info
+
+      # ========================================================================
+      # Step 2: Set up .NET 7 SDK
+      # ========================================================================
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true                             # Cache NuGet packages
+          cache-dependency-path: '**/packages.lock.json'
+
+      # ========================================================================
+      # Step 3: Display .NET version and environment info
+      # ========================================================================
+      - name: Display environment info
+        run: |
+          dotnet --version
+          dotnet --info
+          Write-Host "Build Configuration: ${{ env.BUILD_CONFIGURATION }}"
+          Write-Host "Runtime Identifier: ${{ env.PUBLISH_RID }}"
+
+      # ========================================================================
+      # Step 4: Restore NuGet packages
+      # ========================================================================
+      - name: Restore NuGet packages
+        run: dotnet restore --no-cache
+        timeout-minutes: 10
+
+      # ========================================================================
+      # Step 5: Build solution in Release configuration
+      # ========================================================================
+      - name: Build solution (Release)
+        run: |
+          dotnet build --configuration ${{ env.BUILD_CONFIGURATION }} `
+            --no-restore `
+            --property 'WarningLevel=4' `
+            --property 'TreatWarningsAsErrors=true'
+        timeout-minutes: 15
+
+      # ========================================================================
+      # Step 6: Verify build artifacts
+      # ========================================================================
+      - name: Verify build artifacts
+        run: |
+          Write-Host "Checking build outputs..."
+          Get-ChildItem -Path "src/*/bin/${{ env.BUILD_CONFIGURATION }}" -Recurse -Include "*.dll" | Select-Object FullName | Format-List
+          Write-Host "Build verification complete"
+
+      # ========================================================================
+      # Step 7: Run static code analysis (StyleCop)
+      # ========================================================================
+      - name: Run static analysis
+        run: |
+          Write-Host "Running code analysis on project files..."
+          dotnet build --configuration ${{ env.BUILD_CONFIGURATION }} `
+            --no-restore `
+            --property 'EnforceCodeStyleInBuild=true' `
+            --property 'EnableNETAnalyzers=true'
+        continue-on-error: true
+        timeout-minutes: 15
+
+      # ========================================================================
+      # Step 8: Check code formatting (optional)
+      # ========================================================================
+      - name: Check code formatting
+        run: |
+          Write-Host "Checking code style compliance..."
+          dotnet format --verify-no-changes --verbosity diagnostic
+        continue-on-error: true
+        timeout-minutes: 10
+
+      # ========================================================================
+      # Step 9: Run tests (if test projects exist)
+      # ========================================================================
+      - name: Run unit tests
+        run: |
+          # Find and run all test projects (*.Tests.csproj or *Tests.csproj)
+          $testProjects = Get-ChildItem -Path "src" -Recurse -Include "*Tests.csproj", "*Test.csproj"
+          if ($testProjects.Count -gt 0) {
+            Write-Host "Found $($testProjects.Count) test project(s)"
+            foreach ($project in $testProjects) {
+              Write-Host "Running tests in: $($project.Name)"
+              dotnet test $project.FullName `
+                --configuration ${{ env.BUILD_CONFIGURATION }} `
+                --no-build `
+                --logger "trx;LogFileName=test-results.trx" `
+                --verbosity normal
+            }
+          } else {
+            Write-Host "No test projects found (this is OK for this project)"
+          }
+        continue-on-error: true
+        timeout-minutes: 20
+
+      # ========================================================================
+      # Step 10: Upload test results
+      # ========================================================================
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/*.trx'
+          retention-days: 30
+        continue-on-error: true
+
+  # ============================================================================
+  # JOB 2: PUBLISH AND PACKAGE
+  # ============================================================================
+  publish-and-package:
+    name: Publish & Package
+    runs-on: windows-latest
+    needs: build-and-test                         # Wait for build-and-test to complete
+    if: success()                                 # Only run if build succeeded
+
+    steps:
+      # ========================================================================
+      # Step 1: Checkout source code
+      # ========================================================================
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ========================================================================
+      # Step 2: Set up .NET 7 SDK
+      # ========================================================================
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true
+
+      # ========================================================================
+      # Step 3: Restore NuGet packages
+      # ========================================================================
+      - name: Restore NuGet packages
+        run: dotnet restore --no-cache
+        timeout-minutes: 10
+
+      # ========================================================================
+      # Step 4: Publish Saviour Console App as self-contained single-file EXE
+      # ========================================================================
+      - name: Publish Saviour console app
+        run: |
+          Write-Host "Publishing Saviour.Console as self-contained single-file EXE..."
+          dotnet publish "${{ env.CONSOLE_APP_PATH }}/Saviour.UI.Console.csproj" `
+            --configuration ${{ env.BUILD_CONFIGURATION }} `
+            --runtime ${{ env.PUBLISH_RID }} `
+            --output "./publish/Saviour" `
+            --property "PublishSingleFile=true" `
+            --property "IncludeNativeLibrariesForSelfExtract=true" `
+            --property "PublishTrimmed=false" `
+            --property "PublishReadyToRun=true" `
+            --self-contained `
+            --no-restore
+        timeout-minutes: 20
+
+      # ========================================================================
+      # Step 5: Verify published artifacts
+      # ========================================================================
+      - name: Verify published artifacts
+        run: |
+          Write-Host "Published artifacts:"
+          Get-ChildItem -Path "./publish/Saviour" -Recurse | `
+            Select-Object FullName, Length | Format-Table -AutoSize
+          
+          $exeFile = Get-Item "./publish/Saviour/Saviour.exe" -ErrorAction SilentlyContinue
+          if ($null -ne $exeFile) {
+            Write-Host "✓ Saviour.exe found (Size: $([math]::Round($exeFile.Length / 1MB, 2)) MB)"
+          } else {
+            Write-Error "✗ Saviour.exe not found!"
+            exit 1
+          }
+
+      # ========================================================================
+      # Step 6: Create README for distribution
+      # ========================================================================
+      - name: Create distribution README
+        run: |
+          $readmeContent = @"
+# Saviour - .NET Runtime Crash Analyzer
+
+## About
+Saviour is a professional-grade .NET runtime crash analyzer that monitors .NET applications in real-time, detects unhandled exceptions, and provides detailed crash analysis with source code decompilation.
+
+## Getting Started
+
+### System Requirements
+- Windows 7 SP1 or later (x64)
+- .NET 7 Runtime (included in self-contained distribution)
+- Administrator privileges (recommended for monitoring system processes)
+
+### Running Saviour
+
+**Basic Usage:**
+\`\`\`
+Saviour.exe
+\`\`\`
+
+**Monitor a specific application:**
+\`\`\`
+Saviour.exe "C:\path\to\your\app.exe"
+\`\`\`
+
+## Features
+
+✓ Real-time crash monitoring
+✓ Unhandled exception detection
+✓ Detailed crash information capture
+✓ Stack trace parsing with sources
+✓ Assembly decompilation (ILSpy engine)
+✓ Source code location mapping
+✓ Multi-format report export (HTML/Text)
+✓ Self-contained portable executable
+
+## Documentation
+
+For detailed documentation, visit: https://github.com/IYXYI/Saviour
+
+- README.md - Project overview
+- docs/QUICKSTART.md - Quick start guide
+- docs/ARCHITECTURE.md - Technical architecture
+- docs/IMPLEMENTATION.md - Implementation guide
+- docs/BUILD_AND_RUN.md - Build instructions
+
+## Version Info
+
+- Build Date: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss UTC')
+- .NET Framework: .NET 7
+- Platform: Windows x64
+- Distribution Type: Self-contained
+
+## License
+
+This project is provided for learning and development purposes.
+
+## Support
+
+For issues, feature requests, and documentation: https://github.com/IYXYI/Saviour/issues
+"@
+          
+          Set-Content -Path "./publish/README.md" -Value $readmeContent -Encoding UTF8
+          Write-Host "✓ Created distribution README"
+
+      # ========================================================================
+      # Step 7: Create LICENSE file for distribution
+      # ========================================================================
+      - name: Copy license file
+        run: |
+          if (Test-Path "./LICENSE") {
+            Copy-Item -Path "./LICENSE" -Destination "./publish/LICENSE"
+            Write-Host "✓ Copied LICENSE file"
+          } else {
+            Write-Host "Note: No LICENSE file found in repository"
+          }
+        continue-on-error: true
+
+      # ========================================================================
+      # Step 8: Create version info file
+      # ========================================================================
+      - name: Create version info
+        run: |
+          $versionInfo = @"
+Application: Saviour.Console
+Version: ${{ github.run_number }}
+Build Date: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss UTC')
+Commit: ${{ github.sha }}
+Branch: ${{ github.ref }}
+Build Source: GitHub Actions
+"@
+          
+          Set-Content -Path "./publish/VERSION.txt" -Value $versionInfo -Encoding UTF8
+          Get-Content "./publish/VERSION.txt"
+
+      # ========================================================================
+      # Step 9: Create ZIP archive for distribution
+      # ========================================================================
+      - name: Create ZIP archive
+        run: |
+          Write-Host "Creating ZIP archive..."
+          
+          # Install compression module if needed
+          $archiveName = "Saviour-win-x64-${{ github.run_number }}.zip"
+          $sourcePath = "./publish/Saviour"
+          
+          # Compress to ZIP
+          Compress-Archive -Path "$sourcePath" `
+            -DestinationPath "./$archiveName" `
+            -Force
+          
+          if (Test-Path "./$archiveName") {
+            $fileSize = (Get-Item "./$archiveName").Length
+            $fileSizeMB = [math]::Round($fileSize / 1MB, 2)
+            Write-Host "✓ Created $archiveName (Size: $fileSizeMB MB)"
+          } else {
+            Write-Error "Failed to create ZIP archive"
+            exit 1
+          }
+
+      # ========================================================================
+      # Step 10: Display archive contents
+      # ========================================================================
+      - name: Display archive contents
+        run: |
+          $archiveName = "Saviour-win-x64-${{ github.run_number }}.zip"
+          Write-Host "Archive contents:"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead("./$archiveName")
+          $zip.Entries | Select-Object Name, FullName, Length | Format-Table -AutoSize
+          $zip.Dispose()
+
+      # ========================================================================
+      # Step 11: Upload ZIP artifact
+      # ========================================================================
+      - name: Upload distribution artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Saviour-portable-exe
+          path: ./Saviour-win-x64-${{ github.run_number }}.zip
+          retention-days: 90
+          if-no-files-found: error
+
+      # ========================================================================
+      # Step 12: Upload published folder as backup
+      # ========================================================================
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Saviour-published-files
+          path: ./publish/Saviour/
+          retention-days: 30
+          if-no-files-found: error
+
+  # ============================================================================
+  # JOB 3: GENERATE RELEASE NOTES
+  # ============================================================================
+  generate-summary:
+    name: Generate Build Summary
+    runs-on: windows-latest
+    needs: [build-and-test, publish-and-package]
+    if: always()
+
+    steps:
+      # ========================================================================
+      # Step 1: Generate build summary
+      # ========================================================================
+      - name: Generate build summary
+        run: |
+          $summary = @"
+# Saviour Build Summary
+          
+## Build Information
+- **Build Number:** ${{ github.run_number }}
+- **Status:** ${{ job.status }}
+- **Trigger:** ${{ github.event_name }}
+- **Branch:** ${{ github.ref }}
+- **Commit:** ${{ github.sha }}
+- **Author:** ${{ github.actor }}
+- **Timestamp:** $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss UTC')
+
+## Artifacts
+- **Distribution ZIP:** Saviour-win-x64-${{ github.run_number }}.zip
+- **Platform:** Windows x64
+- **Type:** Self-contained executable
+- **Runtime:** .NET 7 (included)
+
+## Jobs
+- ✓ Build & Test: ${{ needs.build-and-test.result }}
+- ✓ Publish & Package: ${{ needs.publish-and-package.result }}
+
+## Next Steps
+1. Download the ZIP artifact: `Saviour-portable-exe`
+2. Extract the contents to your desired location
+3. Run: `Saviour.exe`
+4. For documentation, see: https://github.com/IYXYI/Saviour
+
+## Repository
+- GitHub: https://github.com/IYXYI/Saviour
+- Issues: https://github.com/IYXYI/Saviour/issues
+"@
+          
+          Write-Host $summary
+          Write-Host "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          Write-Host $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      # ========================================================================
+      # Step 2: Check build status
+      # ========================================================================
+      - name: Check build status
+        if: failure()
+        run: |
+          Write-Host "⚠ Build completed with errors"
+          Write-Host "Please review the job logs for details"
+          exit 1
+
+# ============================================================================
+# WORKFLOW COMPLETION
+# ============================================================================
+# This workflow:
+# ✓ Triggers on main branch push/PR
+# ✓ Builds solution in Release configuration
+# ✓ Runs static code analysis
+# ✓ Publishes self-contained portable EXE
+# ✓ Creates distribution ZIP
+# ✓ Uploads artifacts for download
+# ✓ Generates build summary
+#
+# Artifacts are retained for 30-90 days and available for download from
+# the GitHub Actions workflow run.
+# ============================================================================
