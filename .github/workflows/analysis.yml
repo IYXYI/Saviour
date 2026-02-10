@@ -50,7 +50,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-          cache: true
+          cache: false
 
       # ========================================================================
       # Step 3: Initialize CodeQL
@@ -102,7 +102,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-          cache: true
+          cache: false
 
       # ========================================================================
       # Step 3: List NuGet packages
@@ -163,7 +163,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-          cache: true
+          cache: false
 
       # ========================================================================
       # Step 3: Calculate code metrics
